@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TinyLink - Shorten Your URLs</title>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --bg: #0f172a;
+            --surface: #1e293b;
+            --text: #f8fafc;
+            --text-muted: #94a3b8;
+            --border: #334155;
+            --error: #ef4444;
+            --success: #22c55e;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 2rem;
+        }
+
+        header {
+            margin-bottom: 3rem;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 3rem;
+            font-weight: 800;
+            background: linear-gradient(to right, #818cf8, #c084fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+        }
+
+        .subtitle {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+        }
+
+        main {
+            width: 100%;
+            max-width: 600px;
+        }
+
+        .card {
+            background-color: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 1rem;
+            padding: 2rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            margin-bottom: 2rem;
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+            color: var(--text-muted);
+        }
+
+        input {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            background-color: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 0.5rem;
+            color: var(--text);
+            font-size: 1rem;
+            transition: border-color 0.2s;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2);
+        }
+
+        button {
+            width: 100%;
+            padding: 0.75rem;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 0.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        button:hover {
+            background-color: var(--primary-hover);
+        }
+
+        .links-list {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .link-item {
+            background-color: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 0.75rem;
+            padding: 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: transform 0.2s;
+        }
+
+        .link-item:hover {
+            transform: translateY(-2px);
+            border-color: var(--primary);
+        }
+
+        .link-info {
+            overflow: hidden;
+        }
+
+        .short-link {
+            color: var(--primary);
+            font-weight: 600;
+            text-decoration: none;
+            display: block;
+            margin-bottom: 0.25rem;
+        }
+
+        .original-link {
+            color: var(--text-muted);
+            font-size: 0.875rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: block;
+        }
+
+        .copy-btn {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+            width: auto;
+            padding: 0.5rem 0.75rem;
+            font-size: 0.875rem;
+            margin-left: 1rem;
+        }
+
+        .copy-btn:hover {
+            background-color: var(--bg);
+            color: var(--text);
+        }
+
+        #message {
+            margin-top: 1rem;
+            text-align: center;
+            font-weight: 500;
+            min-height: 1.5rem;
+        }
+
+        .error { color: var(--error); }
+        .success { color: var(--success); }
+
+    </style>
+</head>
+<body>
+    <header>
+        <h1>TinyLink</h1>
+        <p class="subtitle">Simple, fast, and reliable URL shortener</p>
+    </header>
+
+    <main>
+        <div class="card">
+            <form id="shortenForm">
+                <div class="form-group">
+                    <label for="url">Long URL</label>
+                    <input type="url" id="url" placeholder="https://example.com/very/long/url" required>
+                </div>
+                <div class="form-group">
+                    <label for="code">Custom Code (Optional)</label>
+                    <input type="text" id="code" placeholder="my-link" pattern="[a-zA-Z0-9-_]+" title="Alphanumeric, dashes, and underscores only">
+                </div>
+                <button type="submit">Shorten URL</button>
+                <div id="message"></div>
+            </form>
+        </div>
+
+        <div class="links-list" id="linksList">
+            <!-- Links will be inserted here -->
+        </div>
+    </main>
+
+    <script>
+        const form = document.getElementById('shortenForm');
+        const messageEl = document.getElementById('message');
+        const linksList = document.getElementById('linksList');
+
+        // Fetch and display links on load
+        fetchLinks();
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            messageEl.textContent = '';
+            messageEl.className = '';
+
+            const url = document.getElementById('url').value;
+            const code = document.getElementById('code').value || generateCode();
+
+            try {
+                const res = await fetch('/api/links', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url, code })
+                });
+
+                const data = await res.json();
+
+                if (!res.ok) {
+                    throw new Error(data.error || 'Something went wrong');
+                }
+
+                showMessage('Link created successfully!', 'success');
+                form.reset();
+                fetchLinks();
+            } catch (err) {
+                showMessage(err.message, 'error');
+            }
+        });
+
+        async function fetchLinks() {
+            try {
+                const res = await fetch('/api/links');
+                const links = await res.json();
+                renderLinks(links);
+            } catch (err) {
+                console.error('Failed to fetch links', err);
+            }
+        }
+
+        function renderLinks(links) {
+            linksList.innerHTML = links.map(link => `
+                <div class="link-item">
+                    <div class="link-info">
+                        <a href="/${link.code}" target="_blank" class="short-link">${window.location.origin}/${link.code}</a>
+                        <span class="original-link">${link.url}</span>
+                    </div>
+                    <button class="copy-btn" onclick="copyToClipboard('${window.location.origin}/${link.code}')">
+                        Copy
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function generateCode() {
+            return Math.random().toString(36).substring(2, 8);
+        }
+
+        function showMessage(text, type) {
+            messageEl.textContent = text;
+            messageEl.className = type;
+            setTimeout(() => {
+                messageEl.textContent = '';
+                messageEl.className = '';
+            }, 3000);
+        }
+
+        async function copyToClipboard(text) {
+            try {
+                await navigator.clipboard.writeText(text);
+                showMessage('Copied to clipboard!', 'success');
+            } catch (err) {
+                showMessage('Failed to copy', 'error');
+            }
+        }
+    </script>
+</body>
+</html>
